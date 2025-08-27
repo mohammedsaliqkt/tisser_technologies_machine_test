@@ -3,7 +3,7 @@ import '../../core/constants/app_constants.dart';
 
 class LoadingWidget extends StatelessWidget {
   final String? message;
-  
+
   const LoadingWidget({super.key, this.message});
 
   @override
@@ -32,12 +32,8 @@ class LoadingWidget extends StatelessWidget {
 class ErrorWidget extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
-  
-  const ErrorWidget({
-    super.key,
-    required this.message,
-    this.onRetry,
-  });
+
+  const ErrorWidget({super.key, required this.message, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -47,11 +43,7 @@ class ErrorWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.error_outline,
-              size: 64,
-              color: AppColors.error,
-            ),
+            const Icon(Icons.error_outline, size: 64, color: AppColors.error),
             const SizedBox(height: AppSpacing.md),
             Text(
               'Oops! Something went wrong',
@@ -88,7 +80,7 @@ class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
   final VoidCallback? onAction;
   final String? actionText;
-  
+
   const EmptyStateWidget({
     super.key,
     required this.title,
@@ -106,11 +98,7 @@ class EmptyStateWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 64,
-              color: AppColors.grey,
-            ),
+            Icon(icon, size: 64, color: AppColors.grey),
             const SizedBox(height: AppSpacing.md),
             Text(
               title,
@@ -150,7 +138,7 @@ class CustomButton extends StatelessWidget {
   final Color? textColor;
   final EdgeInsetsGeometry? padding;
   final double? borderRadius;
-  
+
   const CustomButton({
     super.key,
     required this.text,
@@ -171,13 +159,15 @@ class CustomButton extends StatelessWidget {
           ? OutlinedButton(
               onPressed: isLoading ? null : onPressed,
               style: OutlinedButton.styleFrom(
-                padding: padding ?? const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                padding:
+                    padding ??
+                    const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(borderRadius ?? AppBorderRadius.md),
+                  borderRadius: BorderRadius.circular(
+                    borderRadius ?? AppBorderRadius.md,
+                  ),
                 ),
-                side: BorderSide(
-                  color: backgroundColor ?? AppColors.primary,
-                ),
+                side: BorderSide(color: backgroundColor ?? AppColors.primary),
               ),
               child: isLoading
                   ? const SizedBox(
@@ -198,9 +188,13 @@ class CustomButton extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: backgroundColor ?? AppColors.primary,
                 foregroundColor: textColor ?? AppColors.onPrimary,
-                padding: padding ?? const EdgeInsets.symmetric(vertical: AppSpacing.md),
+                padding:
+                    padding ??
+                    const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(borderRadius ?? AppBorderRadius.md),
+                  borderRadius: BorderRadius.circular(
+                    borderRadius ?? AppBorderRadius.md,
+                  ),
                 ),
               ),
               child: isLoading
@@ -209,7 +203,9 @@ class CustomButton extends StatelessWidget {
                       width: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(AppColors.onPrimary),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.onPrimary,
+                        ),
                       ),
                     )
                   : Text(

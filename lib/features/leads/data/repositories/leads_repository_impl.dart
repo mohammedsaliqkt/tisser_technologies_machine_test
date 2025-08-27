@@ -1,6 +1,7 @@
 import '../../../../core/network/network_info.dart';
 import '../../../../core/utils/result.dart';
 import '../../../../core/error/failures.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../domain/entities/lead.dart';
 import '../../domain/repositories/leads_repository.dart';
 import '../datasources/leads_local_data_source.dart';
@@ -20,58 +21,112 @@ class LeadsRepositoryImpl implements LeadsRepository {
 
   @override
   Future<Result<List<Lead>>> getLeads() async {
+    AppLogger.leads('LeadsRepository: Getting all leads');
+
     if (await networkInfo.isConnected) {
+      AppLogger.network('Network connected, fetching leads from remote source');
       try {
         final leadModels = await remoteDataSource.getLeads();
+        AppLogger.database('Caching ${leadModels.length} leads locally');
         await localDataSource.cacheLeads(leadModels);
+        AppLogger.leads(
+          'Successfully retrieved ${leadModels.length} leads from remote',
+        );
         return Success(leadModels);
       } catch (e) {
+        AppLogger.warning(
+          'Remote fetch failed, attempting to load from cache: $e',
+        );
         try {
           final cachedLeads = await localDataSource.getCachedLeads();
+          AppLogger.leads(
+            'Successfully loaded ${cachedLeads.length} leads from cache',
+          );
           return Success(cachedLeads);
         } catch (cacheError) {
-          return Error(ServerFailure('Failed to get leads: ${e.toString()}'));
+          AppLogger.error('Both remote and cache failed: $cacheError');
+          return Error(ServerFailure('Failed to load leads: ${e.toString()}'));
         }
       }
     } else {
+      AppLogger.warning('No internet connection, loading from cache');
       try {
         final cachedLeads = await localDataSource.getCachedLeads();
+        AppLogger.leads(
+          'Successfully loaded ${cachedLeads.length} leads from cache (offline)',
+        );
         return Success(cachedLeads);
       } catch (e) {
-        return Error(NetworkFailure('No internet connection and no cached data'));
+        AppLogger.error('Cache load failed while offline: $e');
+        return Error(CacheFailure('No internet connection and no cached data'));
       }
     }
   }
 
   @override
-  Future<Result<Lead>> getLeadById(String id) async {
+  Future<Result<LeadModel>> getLeadById(String id) async {
+    AppLogger.leads('LeadsRepository: Getting lead by ID: $id');
+
+    // Special case: if ID is "add", this means we're creating a new lead
+    if (id == 'add') {
+      AppLogger.warning(
+        'Invalid lead ID "add" - this should be handled by routing',
+      );
+      return Error(
+        ServerFailure(
+          'Invalid lead ID. Use proper navigation for creating new leads.',
+        ),
+      );
+    }
+
     if (await networkInfo.isConnected) {
+      AppLogger.network('Network connected, fetching lead from remote source');
       try {
         final lead = await remoteDataSource.getLeadById(id);
+        AppLogger.database('Caching lead locally: ${lead.title}');
         await localDataSource.cacheLead(lead);
+        AppLogger.leads('Successfully retrieved lead: ${lead.title}');
         return Success(lead);
       } catch (e) {
+        AppLogger.warning(
+          'Remote fetch failed, attempting to load from cache: $e',
+        );
         try {
           final cachedLead = await localDataSource.getCachedLeadById(id);
           if (cachedLead != null) {
+            AppLogger.leads(
+              'Successfully loaded lead from cache: ${cachedLead.title}',
+            );
             return Success(cachedLead);
           } else {
+            AppLogger.error('Lead not found in cache');
             return Error(ServerFailure('Lead not found'));
           }
         } catch (cacheError) {
-          return Error(ServerFailure('Failed to get lead: ${e.toString()}'));
+          AppLogger.error('Cache lookup failed: $cacheError');
+          return Error(ServerFailure('Lead not found'));
         }
       }
     } else {
+      AppLogger.network('No network connection, attempting to load from cache');
       try {
         final cachedLead = await localDataSource.getCachedLeadById(id);
         if (cachedLead != null) {
+          AppLogger.leads(
+            'Successfully loaded lead from cache: ${cachedLead.title}',
+          );
           return Success(cachedLead);
         } else {
-          return Error(NetworkFailure('No internet connection and lead not found in cache'));
+          AppLogger.error('Lead not found in cache and no network connection');
+          return Error(
+            NetworkFailure(
+              'No internet connection and lead not available offline',
+            ),
+          );
         }
       } catch (e) {
-        return Error(NetworkFailure('No internet connection and no cached data'));
+        AppLogger.error('Cache lookup failed: $e');
+        return Error(CacheFailure('Failed to load cached data'));
       }
     }
   }
@@ -128,12 +183,21 @@ class LeadsRepositoryImpl implements LeadsRepository {
     try {
       final leads = await getLeads();
       if (leads.isSuccess) {
-        final filteredLeads = leads.data!.where((lead) =>
-            lead.title.toLowerCase().contains(query.toLowerCase()) ||
-            lead.description.toLowerCase().contains(query.toLowerCase()) ||
-            lead.source?.toLowerCase().contains(query.toLowerCase()) == true ||
-            lead.assignedTo?.toLowerCase().contains(query.toLowerCase()) == true
-        ).toList();
+        final filteredLeads = leads.data!
+            .where(
+              (lead) =>
+                  lead.title.toLowerCase().contains(query.toLowerCase()) ||
+                  lead.description.toLowerCase().contains(
+                    query.toLowerCase(),
+                  ) ||
+                  lead.source?.toLowerCase().contains(query.toLowerCase()) ==
+                      true ||
+                  lead.assignedTo?.toLowerCase().contains(
+                        query.toLowerCase(),
+                      ) ==
+                      true,
+            )
+            .toList();
         return Success(filteredLeads);
       } else {
         return Error(leads.failure!);

@@ -115,9 +115,7 @@ class _LeadsListPageState extends State<LeadsListPage> {
         ),
         title: Text(
           lead.title,
-          style: AppTextStyles.bodyText1.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: AppTextStyles.bodyText1.copyWith(fontWeight: FontWeight.w600),
         ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,11 +145,7 @@ class _LeadsListPageState extends State<LeadsListPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Icon(
-              Icons.arrow_forward_ios,
-              size: 16,
-              color: AppColors.grey,
-            ),
+            Icon(Icons.arrow_forward_ios, size: 16, color: AppColors.grey),
           ],
         ),
         onTap: () => context.go('/leads/${lead.id}'),
@@ -171,10 +165,7 @@ class _LeadsListPageState extends State<LeadsListPage> {
           icon: Icon(Icons.business_center),
           label: 'Leads',
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.analytics),
-          label: 'Reports',
-        ),
+        BottomNavigationBarItem(icon: Icon(Icons.analytics), label: 'Reports'),
       ],
       currentIndex: 1,
       onTap: (index) {

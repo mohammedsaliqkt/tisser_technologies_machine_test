@@ -19,3 +19,5 @@ class ShareReport extends ReportsEvent {
   @override
   List<Object> get props => [filePath];
 }
+
+class ClearGeneratedReport extends ReportsEvent {}

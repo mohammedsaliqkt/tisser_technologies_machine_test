@@ -25,10 +25,27 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh lead when returning from edit page
+    final modalRoute = ModalRoute.of(context);
+    if (modalRoute != null && modalRoute.isCurrent) {
+      context.read<LeadsBloc>().add(LoadLeadById(widget.leadId));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Lead Details'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            // Always go back to dashboard from lead detail
+            context.go('/dashboard');
+          },
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.edit),
@@ -40,20 +57,46 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
           ),
         ],
       ),
-      body: BlocBuilder<LeadsBloc, LeadsState>(
-        builder: (context, state) {
-          if (state is LeadsLoading) {
-            return const widgets.LoadingWidget(message: 'Loading lead...');
-          } else if (state is LeadLoaded) {
-            return _buildLeadDetails(state.lead);
+      body: BlocListener<LeadsBloc, LeadsState>(
+        listener: (context, state) {
+          if (state is LeadDeleted) {
+            // Show success message and navigate back to dashboard
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Lead deleted successfully!'),
+                backgroundColor: AppColors.success,
+              ),
+            );
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (mounted && context.mounted) {
+                context.go('/dashboard');
+              }
+            });
           } else if (state is LeadsError) {
-            return widgets.ErrorWidget(
-              message: state.message,
-              onRetry: () => context.read<LeadsBloc>().add(LoadLeadById(widget.leadId)),
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(state.message),
+                backgroundColor: AppColors.error,
+              ),
             );
           }
-          return const Center(child: Text('Lead not found'));
         },
+        child: BlocBuilder<LeadsBloc, LeadsState>(
+          builder: (context, state) {
+            if (state is LeadsLoading) {
+              return const widgets.LoadingWidget(message: 'Loading lead...');
+            } else if (state is LeadLoaded) {
+              return _buildLeadDetails(state.lead);
+            } else if (state is LeadsError) {
+              return widgets.ErrorWidget(
+                message: state.message,
+                onRetry: () =>
+                    context.read<LeadsBloc>().add(LoadLeadById(widget.leadId)),
+              );
+            }
+            return const Center(child: Text('Lead not found'));
+          },
+        ),
       ),
     );
   }
@@ -71,11 +114,9 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
               vertical: AppSpacing.sm,
             ),
             decoration: BoxDecoration(
-              color: _getStatusColor(lead.status).withOpacity(0.1),
+              color: _getStatusColor(lead.status).withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(AppBorderRadius.lg),
-              border: Border.all(
-                color: _getStatusColor(lead.status),
-              ),
+              border: Border.all(color: _getStatusColor(lead.status)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -106,10 +147,7 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Lead Information',
-                    style: AppTextStyles.headline3,
-                  ),
+                  Text('Lead Information', style: AppTextStyles.headline3),
                   const SizedBox(height: AppSpacing.md),
                   _buildDetailRow('Title', lead.title),
                   _buildDetailRow('Description', lead.description),
@@ -117,7 +155,10 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
                   if (lead.assignedTo != null)
                     _buildDetailRow('Assigned To', lead.assignedTo!),
                   if (lead.value != null)
-                    _buildDetailRow('Value', '\$${lead.value!.toStringAsFixed(2)}'),
+                    _buildDetailRow(
+                      'Value',
+                      '\$${lead.value!.toStringAsFixed(2)}',
+                    ),
                   if (lead.source != null)
                     _buildDetailRow('Source', lead.source!),
                 ],
@@ -134,14 +175,14 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Timeline',
-                    style: AppTextStyles.headline3,
-                  ),
+                  Text('Timeline', style: AppTextStyles.headline3),
                   const SizedBox(height: AppSpacing.md),
                   _buildDetailRow('Created', _formatDateTime(lead.createdDate)),
                   if (lead.updatedDate != null)
-                    _buildDetailRow('Last Updated', _formatDateTime(lead.updatedDate!)),
+                    _buildDetailRow(
+                      'Last Updated',
+                      _formatDateTime(lead.updatedDate!),
+                    ),
                 ],
               ),
             ),
@@ -187,12 +228,7 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
               ),
             ),
           ),
-          Expanded(
-            child: Text(
-              value,
-              style: AppTextStyles.bodyText1,
-            ),
-          ),
+          Expanded(child: Text(value, style: AppTextStyles.bodyText1)),
         ],
       ),
     );
@@ -246,7 +282,9 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Lead'),
-        content: const Text('Are you sure you want to delete this lead? This action cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to delete this lead? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
@@ -254,9 +292,9 @@ class _LeadDetailPageState extends State<LeadDetailPage> {
           ),
           TextButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              Navigator.of(context).pop(); // Close dialog
               context.read<LeadsBloc>().add(DeleteLead(widget.leadId));
-              context.pop(); // Go back to previous page
+              // Navigation will be handled by BlocListener
             },
             child: const Text(
               'Delete',

@@ -1,7 +1,7 @@
-import 'package:dio/dio.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:uuid/uuid.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/error/exceptions.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../models/lead_model.dart';
 
 abstract class LeadsRemoteDataSource {
@@ -10,29 +10,41 @@ abstract class LeadsRemoteDataSource {
   Future<LeadModel> createLead(LeadModel lead);
   Future<LeadModel> updateLead(LeadModel lead);
   Future<void> deleteLead(String id);
+  Future<List<LeadModel>> searchLeads(String query);
 }
 
 class LeadsRemoteDataSourceImpl implements LeadsRemoteDataSource {
-  final Dio dio;
+  final FirebaseFirestore firestore;
   final Uuid uuid = const Uuid();
 
-  LeadsRemoteDataSourceImpl(this.dio);
+  static const String collectionName = 'leads';
+
+  LeadsRemoteDataSourceImpl(this.firestore);
 
   @override
   Future<List<LeadModel>> getLeads() async {
+    AppLogger.network('Firestore: Fetching all leads');
+
     try {
-      // Using JSONPlaceholder API posts as mock leads data
-      final response = await dio.get(AppConstants.postsEndpoint);
-      
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data;
-        return data.map((json) => LeadModel.fromJson(json)).toList();
-      } else {
-        throw ServerException('Failed to fetch leads: ${response.statusCode}');
-      }
-    } on DioException catch (e) {
-      throw NetworkException('Network error: ${e.message}');
+      final QuerySnapshot snapshot = await firestore
+          .collection(collectionName)
+          .orderBy('createdDate', descending: true)
+          .get();
+
+      final leads = snapshot.docs
+          .map((doc) => LeadModel.fromFirestore(doc))
+          .toList();
+      AppLogger.database(
+        'Firestore: Successfully fetched ${leads.length} leads',
+      );
+      return leads;
+    } on FirebaseException catch (e) {
+      AppLogger.error(
+        'Firestore Exception while fetching leads: ${e.code} - ${e.message}',
+      );
+      throw ServerException('Failed to fetch leads: ${e.message}');
     } catch (e) {
+      AppLogger.error('Unexpected error while fetching leads: $e');
       throw ServerException('Failed to fetch leads: ${e.toString()}');
     }
   }
@@ -40,15 +52,18 @@ class LeadsRemoteDataSourceImpl implements LeadsRemoteDataSource {
   @override
   Future<LeadModel> getLeadById(String id) async {
     try {
-      final response = await dio.get('${AppConstants.postsEndpoint}/$id');
-      
-      if (response.statusCode == 200) {
-        return LeadModel.fromJson(response.data);
-      } else {
-        throw ServerException('Failed to fetch lead: ${response.statusCode}');
+      final DocumentSnapshot doc = await firestore
+          .collection(collectionName)
+          .doc(id)
+          .get();
+
+      if (!doc.exists) {
+        throw ServerException('Lead not found');
       }
-    } on DioException catch (e) {
-      throw NetworkException('Network error: ${e.message}');
+
+      return LeadModel.fromFirestore(doc);
+    } on FirebaseException catch (e) {
+      throw ServerException('Failed to fetch lead: ${e.message}');
     } catch (e) {
       throw ServerException('Failed to fetch lead: ${e.toString()}');
     }
@@ -56,28 +71,27 @@ class LeadsRemoteDataSourceImpl implements LeadsRemoteDataSource {
 
   @override
   Future<LeadModel> createLead(LeadModel lead) async {
-    try {
-      // Create lead with new ID
-      final newLead = lead.copyWith(
-        id: uuid.v4(),
-        createdDate: DateTime.now(),
-      );
+    AppLogger.network('Firestore: Creating new lead: ${lead.title}');
 
-      // Mock API call - in real app this would POST to your API
-      final response = await dio.post(
-        AppConstants.postsEndpoint,
-        data: newLead.toJson(),
+    try {
+      // Generate new ID if not provided
+      final id = lead.id.isEmpty ? uuid.v4() : lead.id;
+      final leadWithId = lead.copyWith(id: id, createdDate: DateTime.now());
+
+      await firestore
+          .collection(collectionName)
+          .doc(id)
+          .set(leadWithId.toFirestore());
+
+      AppLogger.database('Firestore: Successfully created lead with ID: $id');
+      return leadWithId;
+    } on FirebaseException catch (e) {
+      AppLogger.error(
+        'Firestore Exception while creating lead: ${e.code} - ${e.message}',
       );
-      
-      if (response.statusCode == 201 || response.statusCode == 200) {
-        // Return the created lead with the generated ID
-        return newLead;
-      } else {
-        throw ServerException('Failed to create lead: ${response.statusCode}');
-      }
-    } on DioException catch (e) {
-      throw NetworkException('Network error: ${e.message}');
+      throw ServerException('Failed to create lead: ${e.message}');
     } catch (e) {
+      AppLogger.error('Unexpected error while creating lead: $e');
       throw ServerException('Failed to create lead: ${e.toString()}');
     }
   }
@@ -85,23 +99,16 @@ class LeadsRemoteDataSourceImpl implements LeadsRemoteDataSource {
   @override
   Future<LeadModel> updateLead(LeadModel lead) async {
     try {
-      final updatedLead = lead.copyWith(
-        updatedDate: DateTime.now(),
-      );
+      final updatedLead = lead.copyWith(updatedDate: DateTime.now());
 
-      // Mock API call - in real app this would PUT to your API
-      final response = await dio.put(
-        '${AppConstants.postsEndpoint}/${lead.id}',
-        data: updatedLead.toJson(),
-      );
-      
-      if (response.statusCode == 200) {
-        return updatedLead;
-      } else {
-        throw ServerException('Failed to update lead: ${response.statusCode}');
-      }
-    } on DioException catch (e) {
-      throw NetworkException('Network error: ${e.message}');
+      await firestore
+          .collection(collectionName)
+          .doc(lead.id)
+          .update(updatedLead.toFirestore());
+
+      return updatedLead;
+    } on FirebaseException catch (e) {
+      throw ServerException('Failed to update lead: ${e.message}');
     } catch (e) {
       throw ServerException('Failed to update lead: ${e.toString()}');
     }
@@ -110,16 +117,46 @@ class LeadsRemoteDataSourceImpl implements LeadsRemoteDataSource {
   @override
   Future<void> deleteLead(String id) async {
     try {
-      // Mock API call - in real app this would DELETE from your API
-      final response = await dio.delete('${AppConstants.postsEndpoint}/$id');
-      
-      if (response.statusCode != 200 && response.statusCode != 204) {
-        throw ServerException('Failed to delete lead: ${response.statusCode}');
-      }
-    } on DioException catch (e) {
-      throw NetworkException('Network error: ${e.message}');
+      await firestore.collection(collectionName).doc(id).delete();
+    } on FirebaseException catch (e) {
+      throw ServerException('Failed to delete lead: ${e.message}');
     } catch (e) {
       throw ServerException('Failed to delete lead: ${e.toString()}');
+    }
+  }
+
+  @override
+  Future<List<LeadModel>> searchLeads(String query) async {
+    try {
+      // Search in title and description fields
+      final titleResults = await firestore
+          .collection(collectionName)
+          .where('title', isGreaterThanOrEqualTo: query)
+          .where('title', isLessThan: '${query}z')
+          .get();
+
+      final descriptionResults = await firestore
+          .collection(collectionName)
+          .where('description', isGreaterThanOrEqualTo: query)
+          .where('description', isLessThan: '${query}z')
+          .get();
+
+      // Combine and deduplicate results
+      final Set<String> seenIds = {};
+      final List<LeadModel> results = [];
+
+      for (final doc in [...titleResults.docs, ...descriptionResults.docs]) {
+        if (!seenIds.contains(doc.id)) {
+          seenIds.add(doc.id);
+          results.add(LeadModel.fromFirestore(doc));
+        }
+      }
+
+      return results;
+    } on FirebaseException catch (e) {
+      throw ServerException('Failed to search leads: ${e.message}');
+    } catch (e) {
+      throw ServerException('Failed to search leads: ${e.toString()}');
     }
   }
 }

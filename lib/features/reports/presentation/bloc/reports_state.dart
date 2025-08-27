@@ -15,10 +15,7 @@ class ReportGenerated extends ReportsState {
   final String filePath;
   final String reportType;
 
-  const ReportGenerated({
-    required this.filePath,
-    required this.reportType,
-  });
+  const ReportGenerated({required this.filePath, required this.reportType});
 
   @override
   List<Object> get props => [filePath, reportType];

@@ -1,11 +1,6 @@
 import 'package:equatable/equatable.dart';
 
-enum LeadStatus {
-  pending,
-  inProgress,
-  completed,
-  cancelled,
-}
+enum LeadStatus { pending, inProgress, completed, cancelled }
 
 class Lead extends Equatable {
   final String id;
@@ -32,16 +27,16 @@ class Lead extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        title,
-        description,
-        status,
-        createdDate,
-        updatedDate,
-        assignedTo,
-        value,
-        source,
-      ];
+    id,
+    title,
+    description,
+    status,
+    createdDate,
+    updatedDate,
+    assignedTo,
+    value,
+    source,
+  ];
 
   Lead copyWith({
     String? id,

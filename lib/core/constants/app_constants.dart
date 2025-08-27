@@ -4,22 +4,22 @@ import 'package:flutter/material.dart';
 class AppConstants {
   static const String appName = 'Tisser Technologies';
   static const String baseUrl = 'https://jsonplaceholder.typicode.com';
-  
+
   // Local storage keys
   static const String userTokenKey = 'user_token';
   static const String userIdKey = 'user_id';
   static const String isLoggedInKey = 'is_logged_in';
-  
+
   // Database names
   static const String databaseName = 'tisser_db';
-  
+
   // API endpoints
   static const String postsEndpoint = '/posts';
   static const String usersEndpoint = '/users';
-  
+
   // Pagination
   static const int itemsPerPage = 20;
-  
+
   // Timeouts
   static const Duration connectTimeout = Duration(seconds: 30);
   static const Duration receiveTimeout = Duration(seconds: 30);
@@ -38,7 +38,7 @@ class AppColors {
   static const onBackground = Color(0xFF000000);
   static const onSurface = Color(0xFF000000);
   static const onError = Color(0xFFFFFFFF);
-  
+
   // Additional colors
   static const success = Color(0xFF4CAF50);
   static const warning = Color(0xFFFF9800);
@@ -55,31 +55,31 @@ class AppTextStyles {
     fontWeight: FontWeight.bold,
     color: AppColors.onBackground,
   );
-  
+
   static const headline2 = TextStyle(
     fontSize: 24,
     fontWeight: FontWeight.bold,
     color: AppColors.onBackground,
   );
-  
+
   static const headline3 = TextStyle(
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: AppColors.onBackground,
   );
-  
+
   static const bodyText1 = TextStyle(
     fontSize: 16,
     fontWeight: FontWeight.normal,
     color: AppColors.onBackground,
   );
-  
+
   static const bodyText2 = TextStyle(
     fontSize: 14,
     fontWeight: FontWeight.normal,
     color: AppColors.onBackground,
   );
-  
+
   static const caption = TextStyle(
     fontSize: 12,
     fontWeight: FontWeight.normal,

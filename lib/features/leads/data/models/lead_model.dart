@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/entities/lead.dart';
 
 class LeadModel extends Lead {
@@ -45,10 +46,15 @@ class LeadModel extends Lead {
     return LeadModel(
       id: json['id']?.toString() ?? '',
       title: json['title'] ?? '',
-      description: json['body'] ?? '', // JSONPlaceholder uses 'body' instead of 'description'
+      description:
+          json['body'] ??
+          '', // JSONPlaceholder uses 'body' instead of 'description'
       status: _parseStatus(json['status']),
-      createdDate: DateTime.now(), // JSONPlaceholder doesn't have dates, so use current time
-      updatedDate: json['updatedDate'] != null ? DateTime.parse(json['updatedDate']) : null,
+      createdDate:
+          DateTime.now(), // JSONPlaceholder doesn't have dates, so use current time
+      updatedDate: json['updatedDate'] != null
+          ? DateTime.parse(json['updatedDate'])
+          : null,
       assignedTo: json['assignedTo'],
       value: json['value']?.toDouble(),
       source: json['source'],
@@ -71,7 +77,7 @@ class LeadModel extends Lead {
 
   static LeadStatus _parseStatus(dynamic status) {
     if (status == null) return LeadStatus.pending;
-    
+
     switch (status.toString().toLowerCase()) {
       case 'inprogress':
       case 'in_progress':
@@ -108,5 +114,40 @@ class LeadModel extends Lead {
       value: value ?? this.value,
       source: source ?? this.source,
     );
+  }
+
+  // Firestore serialization methods
+  factory LeadModel.fromFirestore(DocumentSnapshot doc) {
+    final data = doc.data() as Map<String, dynamic>;
+    return LeadModel(
+      id: doc.id,
+      title: data['title'] ?? '',
+      description: data['description'] ?? '',
+      status: LeadStatus.values.firstWhere(
+        (e) => e.name == data['status'],
+        orElse: () => LeadStatus.pending,
+      ),
+      createdDate:
+          (data['createdDate'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      updatedDate: (data['updatedDate'] as Timestamp?)?.toDate(),
+      assignedTo: data['assignedTo'],
+      value: data['value']?.toDouble(),
+      source: data['source'],
+    );
+  }
+
+  Map<String, dynamic> toFirestore() {
+    return {
+      'title': title,
+      'description': description,
+      'status': status.name,
+      'createdDate': Timestamp.fromDate(createdDate),
+      'updatedDate': updatedDate != null
+          ? Timestamp.fromDate(updatedDate!)
+          : null,
+      'assignedTo': assignedTo,
+      'value': value,
+      'source': source,
+    };
   }
 }

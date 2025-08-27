@@ -7,6 +7,7 @@ import '../bloc/leads_state.dart';
 import '../../domain/entities/lead.dart';
 import '../../../../shared/widgets/common_widgets.dart' as widgets;
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/app_logger.dart';
 
 class AddEditLeadPage extends StatefulWidget {
   final String? leadId;
@@ -26,7 +27,7 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
   final _assignedToController = TextEditingController();
   final _valueController = TextEditingController();
   final _sourceController = TextEditingController();
-  
+
   LeadStatus _selectedStatus = LeadStatus.pending;
   bool _isLoading = false;
   Lead? _existingLead;
@@ -34,13 +35,18 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
   @override
   void initState() {
     super.initState();
+    AppLogger.ui(
+      'AddEditLeadPage initialized - isEditing: ${widget.isEditing}',
+    );
     if (widget.isEditing) {
+      AppLogger.leads('Loading existing lead for editing: ${widget.leadId}');
       context.read<LeadsBloc>().add(LoadLeadById(widget.leadId!));
     }
   }
 
   @override
   void dispose() {
+    AppLogger.ui('AddEditLeadPage disposed');
     _titleController.dispose();
     _descriptionController.dispose();
     _assignedToController.dispose();
@@ -50,6 +56,7 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
   }
 
   void _populateFields(Lead lead) {
+    AppLogger.leads('Populating form fields with lead data: ${lead.title}');
     _existingLead = lead;
     _titleController.text = lead.title;
     _descriptionController.text = lead.description;
@@ -65,27 +72,107 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.isEditing ? 'Edit Lead' : 'Add New Lead'),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            AppLogger.navigation(
+              'Back button pressed on ${widget.isEditing ? 'edit' : 'add'} lead page',
+            );
+            if (_isLoading) {
+              AppLogger.warning(
+                'Cannot navigate back while operation in progress',
+              );
+              _showErrorSnackBar(
+                'Please wait for the current operation to complete',
+              );
+              return;
+            }
+            if (widget.isEditing) {
+              // Go back to lead detail page
+              context.go('/leads/${widget.leadId}');
+            } else {
+              // Go back to dashboard
+              context.go('/dashboard');
+            }
+          },
+        ),
         actions: [
           if (widget.isEditing)
             IconButton(
               icon: const Icon(Icons.delete),
-              onPressed: () => _showDeleteDialog(),
+              onPressed: _isLoading ? null : () => _showDeleteDialog(),
             ),
         ],
       ),
       body: BlocListener<LeadsBloc, LeadsState>(
         listener: (context, state) {
-          if (state is LeadLoaded && widget.isEditing && _existingLead == null) {
+          if (state is LeadLoaded &&
+              widget.isEditing &&
+              _existingLead == null) {
+            AppLogger.leads('Lead loaded for editing: ${state.lead.title}');
             _populateFields(state.lead);
-          } else if (state is LeadCreated || state is LeadUpdated || state is LeadDeleted) {
-            context.pop();
+          } else if (state is LeadCreated) {
+            AppLogger.leads('Lead created successfully: ${state.lead.title}');
+            AppLogger.navigation('Navigating back after lead creation');
+            setState(() {
+              _isLoading = false;
+            });
+            _showSuccessSnackBar('Lead created successfully!');
+            // Navigate back to dashboard after a short delay
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (mounted && context.mounted) {
+                context.go('/dashboard');
+              }
+            });
+          } else if (state is LeadUpdated) {
+            AppLogger.leads('Lead updated successfully: ${state.lead.title}');
+            AppLogger.navigation('Navigating back after lead update');
+            setState(() {
+              _isLoading = false;
+            });
+            _showSuccessSnackBar('Lead updated successfully!');
+            // Navigate back to lead detail page after a short delay
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (mounted && context.mounted) {
+                context.go('/leads/${widget.leadId}');
+              }
+            });
+          } else if (state is LeadDeleted) {
+            AppLogger.leads('Lead deleted successfully: ${state.id}');
+            AppLogger.navigation('Navigating back after lead deletion');
+            setState(() {
+              _isLoading = false;
+            });
+            _showSuccessSnackBar('Lead deleted successfully!');
+            // Navigate back to dashboard after a short delay
+            Future.delayed(const Duration(milliseconds: 500), () {
+              if (mounted && context.mounted) {
+                context.go('/dashboard');
+              }
+            });
           } else if (state is LeadsError) {
+            AppLogger.error('Lead operation error: ${state.message}');
+            setState(() {
+              _isLoading = false;
+            });
             _showErrorSnackBar(state.message);
+          } else if (state is LeadsLoading) {
+            // Only show loading for edit mode when loading existing lead
+            if (widget.isEditing && _existingLead == null) {
+              // Already handled in BlocBuilder
+            } else {
+              // This is for create/update/delete operations
+              setState(() {
+                _isLoading = true;
+              });
+            }
           }
         },
         child: BlocBuilder<LeadsBloc, LeadsState>(
           builder: (context, state) {
-            if (state is LeadsLoading && widget.isEditing && _existingLead == null) {
+            if (state is LeadsLoading &&
+                widget.isEditing &&
+                _existingLead == null) {
               return const widgets.LoadingWidget(message: 'Loading lead...');
             }
 
@@ -251,7 +338,14 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
   }
 
   void _saveLead() {
+    AppLogger.ui('Save lead form submitted');
     if (!_formKey.currentState!.validate()) {
+      AppLogger.warning('Lead form validation failed');
+      return;
+    }
+
+    if (_isLoading) {
+      AppLogger.warning('Save operation already in progress');
       return;
     }
 
@@ -260,44 +354,59 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
     });
 
     final lead = Lead(
-      id: widget.isEditing ? _existingLead!.id : DateTime.now().millisecondsSinceEpoch.toString(),
+      id: widget.isEditing
+          ? _existingLead!.id
+          : DateTime.now().millisecondsSinceEpoch.toString(),
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
       status: _selectedStatus,
-      createdDate: widget.isEditing ? _existingLead!.createdDate : DateTime.now(),
+      createdDate: widget.isEditing
+          ? _existingLead!.createdDate
+          : DateTime.now(),
       updatedDate: DateTime.now(),
-      assignedTo: _assignedToController.text.trim().isEmpty ? null : _assignedToController.text.trim(),
-      value: _valueController.text.trim().isEmpty ? null : double.tryParse(_valueController.text.trim()),
-      source: _sourceController.text.trim().isEmpty ? null : _sourceController.text.trim(),
+      assignedTo: _assignedToController.text.trim().isEmpty
+          ? null
+          : _assignedToController.text.trim(),
+      value: _valueController.text.trim().isEmpty
+          ? null
+          : double.tryParse(_valueController.text.trim()),
+      source: _sourceController.text.trim().isEmpty
+          ? null
+          : _sourceController.text.trim(),
     );
 
     if (widget.isEditing) {
+      AppLogger.leads('Updating existing lead: ${lead.title} (ID: ${lead.id})');
       context.read<LeadsBloc>().add(UpdateLead(lead));
     } else {
+      AppLogger.leads('Creating new lead: ${lead.title}');
       context.read<LeadsBloc>().add(CreateLead(lead));
     }
-
-    setState(() {
-      _isLoading = false;
-    });
   }
 
   void _showDeleteDialog() {
+    AppLogger.ui('Delete dialog opened for lead: ${widget.leadId}');
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Delete Lead'),
-        content: const Text('Are you sure you want to delete this lead? This action cannot be undone.'),
+        content: const Text(
+          'Are you sure you want to delete this lead? This action cannot be undone.',
+        ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              AppLogger.ui('Delete dialog cancelled');
+              Navigator.of(context).pop();
+            },
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
-              Navigator.of(context).pop();
+              AppLogger.leads('User confirmed lead deletion: ${widget.leadId}');
+              Navigator.of(context).pop(); // Close dialog
+              // Delete the lead
               context.read<LeadsBloc>().add(DeleteLead(widget.leadId!));
-              context.pop(); // Go back to previous page
             },
             child: const Text(
               'Delete',
@@ -311,9 +420,16 @@ class _AddEditLeadPageState extends State<AddEditLeadPage> {
 
   void _showErrorSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), backgroundColor: AppColors.error),
+    );
+  }
+
+  void _showSuccessSnackBar(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: AppColors.error,
+        backgroundColor: AppColors.success,
+        duration: const Duration(seconds: 2),
       ),
     );
   }

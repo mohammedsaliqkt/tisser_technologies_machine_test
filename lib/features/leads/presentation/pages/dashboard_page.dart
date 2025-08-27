@@ -7,6 +7,7 @@ import '../bloc/leads_state.dart';
 import '../../domain/entities/lead.dart';
 import '../../../../shared/widgets/common_widgets.dart' as widgets;
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/app_logger.dart';
 import '../../../../shared/router/app_router.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
@@ -23,7 +24,20 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   void initState() {
     super.initState();
+    AppLogger.ui('DashboardPage initialized');
+    AppLogger.leads('Loading leads for dashboard');
     context.read<LeadsBloc>().add(LoadLeads());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Refresh leads when returning to dashboard
+    final modalRoute = ModalRoute.of(context);
+    if (modalRoute != null && modalRoute.isCurrent) {
+      AppLogger.leads('Dashboard became current route, refreshing leads');
+      context.read<LeadsBloc>().add(LoadLeads());
+    }
   }
 
   @override
@@ -34,18 +48,23 @@ class _DashboardPageState extends State<DashboardPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            onPressed: () => _showLogoutDialog(),
+            onPressed: () {
+              AppLogger.ui('Logout button pressed');
+              _showLogoutDialog();
+            },
           ),
         ],
       ),
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthUnauthenticated) {
+            AppLogger.navigation('User unauthenticated, navigating to login');
             context.go(AppRouter.login);
           }
         },
         child: RefreshIndicator(
           onRefresh: () async {
+            AppLogger.ui('Dashboard pull-to-refresh triggered');
             context.read<LeadsBloc>().add(RefreshLeads());
           },
           child: SingleChildScrollView(
@@ -92,9 +111,9 @@ class _DashboardPageState extends State<DashboardPage> {
                     ),
                   ),
                 ),
-                
+
                 const SizedBox(height: AppSpacing.lg),
-                
+
                 // Statistics Section
                 BlocBuilder<LeadsBloc, LeadsState>(
                   builder: (context, state) {
@@ -104,27 +123,21 @@ class _DashboardPageState extends State<DashboardPage> {
                     return _buildStatisticsSection([]);
                   },
                 ),
-                
+
                 const SizedBox(height: AppSpacing.lg),
-                
+
                 // Quick Actions Section
-                Text(
-                  'Quick Actions',
-                  style: AppTextStyles.headline3,
-                ),
+                Text('Quick Actions', style: AppTextStyles.headline3),
                 const SizedBox(height: AppSpacing.md),
                 _buildQuickActions(),
-                
+
                 const SizedBox(height: AppSpacing.lg),
-                
+
                 // Recent Leads Section
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'Recent Leads',
-                      style: AppTextStyles.headline3,
-                    ),
+                    Text('Recent Leads', style: AppTextStyles.headline3),
                     TextButton(
                       onPressed: () => context.go(AppRouter.leadsList),
                       child: const Text('View All'),
@@ -135,14 +148,17 @@ class _DashboardPageState extends State<DashboardPage> {
                 BlocBuilder<LeadsBloc, LeadsState>(
                   builder: (context, state) {
                     if (state is LeadsLoading) {
-                      return const widgets.LoadingWidget(message: 'Loading leads...');
+                      return const widgets.LoadingWidget(
+                        message: 'Loading leads...',
+                      );
                     } else if (state is LeadsLoaded) {
                       final recentLeads = state.leads.take(3).toList();
                       return _buildRecentLeads(recentLeads);
                     } else if (state is LeadsError) {
                       return widgets.ErrorWidget(
                         message: state.message,
-                        onRetry: () => context.read<LeadsBloc>().add(LoadLeads()),
+                        onRetry: () =>
+                            context.read<LeadsBloc>().add(LoadLeads()),
                       );
                     }
                     return const widgets.EmptyStateWidget(
@@ -168,26 +184,37 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Widget _buildStatisticsSection(List<Lead> leads) {
     final totalLeads = leads.length;
-    final pendingLeads = leads.where((lead) => lead.status == LeadStatus.pending).length;
-    final inProgressLeads = leads.where((lead) => lead.status == LeadStatus.inProgress).length;
-    final completedLeads = leads.where((lead) => lead.status == LeadStatus.completed).length;
+    final pendingLeads = leads
+        .where((lead) => lead.status == LeadStatus.pending)
+        .length;
+    final inProgressLeads = leads
+        .where((lead) => lead.status == LeadStatus.inProgress)
+        .length;
+    final completedLeads = leads
+        .where((lead) => lead.status == LeadStatus.completed)
+        .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Overview',
-          style: AppTextStyles.headline3,
-        ),
+        Text('Overview', style: AppTextStyles.headline3),
         const SizedBox(height: AppSpacing.md),
         Row(
           children: [
             Expanded(
-              child: _buildStatCard('Total Leads', totalLeads.toString(), AppColors.primary),
+              child: _buildStatCard(
+                'Total Leads',
+                totalLeads.toString(),
+                AppColors.primary,
+              ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: _buildStatCard('Pending', pendingLeads.toString(), AppColors.warning),
+              child: _buildStatCard(
+                'Pending',
+                pendingLeads.toString(),
+                AppColors.warning,
+              ),
             ),
           ],
         ),
@@ -195,11 +222,19 @@ class _DashboardPageState extends State<DashboardPage> {
         Row(
           children: [
             Expanded(
-              child: _buildStatCard('In Progress', inProgressLeads.toString(), AppColors.info),
+              child: _buildStatCard(
+                'In Progress',
+                inProgressLeads.toString(),
+                AppColors.info,
+              ),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
-              child: _buildStatCard('Completed', completedLeads.toString(), AppColors.success),
+              child: _buildStatCard(
+                'Completed',
+                completedLeads.toString(),
+                AppColors.success,
+              ),
             ),
           ],
         ),
@@ -265,7 +300,12 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildActionCard(String title, IconData icon, Color color, VoidCallback onTap) {
+  Widget _buildActionCard(
+    String title,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return Card(
       child: InkWell(
         onTap: onTap,
@@ -274,11 +314,7 @@ class _DashboardPageState extends State<DashboardPage> {
           padding: const EdgeInsets.all(AppSpacing.md),
           child: Column(
             children: [
-              Icon(
-                icon,
-                size: 32,
-                color: color,
-              ),
+              Icon(icon, size: 32, color: color),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 title,
@@ -303,9 +339,7 @@ class _DashboardPageState extends State<DashboardPage> {
       );
     }
 
-    return Column(
-      children: leads.map((lead) => _buildLeadCard(lead)).toList(),
-    );
+    return Column(children: leads.map((lead) => _buildLeadCard(lead)).toList());
   }
 
   Widget _buildLeadCard(Lead lead) {
@@ -322,9 +356,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         title: Text(
           lead.title,
-          style: AppTextStyles.bodyText1.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          style: AppTextStyles.bodyText1.copyWith(fontWeight: FontWeight.w600),
         ),
         subtitle: Text(
           lead.description,
@@ -356,10 +388,7 @@ class _DashboardPageState extends State<DashboardPage> {
           icon: Icon(Icons.business_center),
           label: 'Leads',
         ),
-        BottomNavigationBarItem(
-          icon: Icon(Icons.analytics),
-          label: 'Reports',
-        ),
+        BottomNavigationBarItem(icon: Icon(Icons.analytics), label: 'Reports'),
       ],
       currentIndex: 0,
       onTap: (index) {
@@ -418,6 +447,7 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   void _showLogoutDialog() {
+    AppLogger.ui('Logout confirmation dialog opened');
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -425,11 +455,15 @@ class _DashboardPageState extends State<DashboardPage> {
         content: const Text('Are you sure you want to logout?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              AppLogger.ui('Logout cancelled by user');
+              Navigator.of(context).pop();
+            },
             child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
+              AppLogger.auth('User confirmed logout');
               Navigator.of(context).pop();
               context.read<AuthBloc>().add(LogoutRequested());
             },

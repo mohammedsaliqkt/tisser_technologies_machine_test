@@ -62,13 +62,13 @@ class LeadsLocalDataSourceImpl implements LeadsLocalDataSource {
   Future<void> cacheLead(LeadModel lead) async {
     try {
       final leads = await getCachedLeads();
-      
+
       // Remove existing lead with same id if exists
       leads.removeWhere((existingLead) => existingLead.id == lead.id);
-      
+
       // Add the new/updated lead
       leads.add(lead);
-      
+
       // Cache the updated list
       await cacheLeads(leads);
     } catch (e) {
