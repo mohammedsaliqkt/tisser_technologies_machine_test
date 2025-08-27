@@ -1,6 +1,6 @@
 name: tisser_techonologies
 description: "A comprehensive Flutter app with authentication, data management, and offline support."
-publish_to: 'none'
+publish_to: "none"
 version: 1.0.0
 
 environment:
@@ -9,38 +9,38 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  
+
   # State Management
   flutter_bloc: ^8.1.3
   equatable: ^2.0.5
-  
+
   # Dependency Injection
   get_it: ^7.6.4
   injectable: ^2.3.2
-  
+
   # Firebase
   firebase_core: ^2.24.2
   firebase_auth: ^4.15.3
   cloud_firestore: ^4.13.6
-  
+
   # HTTP & API
   dio: ^5.3.2
-  
+
   # Local Storage & Offline Support
   objectbox: ^4.0.2
   objectbox_flutter_libs: ^4.0.2
   shared_preferences: ^2.2.2
   connectivity_plus: ^5.0.2
-  
+
   # UI & Navigation
   go_router: ^12.1.3
   cached_network_image: ^3.3.0
   shimmer: ^3.0.0
-  
+
   # Utilities
   intl: ^0.19.0
   uuid: ^4.2.1
-  
+
   # PDF & CSV Generation
   pdf: ^3.10.7
   csv: ^5.0.2
@@ -52,7 +52,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
-  
+
   # Code Generation
   build_runner: ^2.4.7
   injectable_generator: ^2.4.1
@@ -60,7 +60,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  
+
   assets:
     - assets/images/
     - assets/icons/

@@ -1,0 +1,48 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "tisser-technologies",
+          "appId": "1:928676297728:android:2a19ff90c0b373efa42ce5",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "tisser-technologies",
+          "appId": "1:928676297728:ios:687244c8a931462ea42ce5",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "tisser-technologies",
+          "appId": "1:928676297728:ios:687244c8a931462ea42ce5",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "tisser-technologies",
+          "configurations": {
+            "android": "1:928676297728:android:2a19ff90c0b373efa42ce5",
+            "ios": "1:928676297728:ios:687244c8a931462ea42ce5",
+            "macos": "1:928676297728:ios:687244c8a931462ea42ce5",
+            "web": "1:928676297728:web:e80f0ed8d4465eb0a42ce5",
+            "windows": "1:928676297728:web:7de5c099e7101bbba42ce5"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  }
+}

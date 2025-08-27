@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "928676297728",
+    "project_id": "tisser-technologies",
+    "storage_bucket": "tisser-technologies.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:928676297728:android:2a19ff90c0b373efa42ce5",
+        "android_client_info": {
+          "package_name": "com.akiraplc.tisser_techonologies"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAchhU65PSKWZI8kkiHg6gsXng3ZTYsnx0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
